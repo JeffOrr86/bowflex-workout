@@ -1,0 +1,59 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bowflex Workout</title><style>
+body{font-family:-apple-system,Segoe UI,Roboto,sans-serif;background:#111;color:#eee;margin:0;padding:16px;max-width:600px;margin:auto}
+select,button{font-size:18px;padding:12px;border-radius:10px;border:0;margin:4px 2px}
+select{width:100%;background:#222;color:#eee}
+button{background:#2a7;color:#fff}button.g{background:#444}
+#now{background:#1c1c1c;border-radius:14px;padding:16px;margin:12px 0}
+#ex{font-size:26px;font-weight:700}#info{font-size:18px;color:#bbb;margin:6px 0}
+#big{font-size:64px;font-weight:800;text-align:center;margin:8px 0}
+#status{font-size:20px;text-align:center;color:#7fd}
+li{padding:8px;border-radius:8px;cursor:pointer}li.cur{background:#2a7}
+label{display:block;margin:6px 0}input[type=number]{width:70px;font-size:18px;padding:4px}
+</style></head><body>
+<h2>Bowflex Workout</h2>
+<select id="day"></select>
+<div id="now"><div id="ex">Ready</div><div id="info">3 sets x 12 reps, 1 min rest</div>
+<div id="big">--</div><div id="status">Tap Start</div></div>
+<button id="start">Start</button><button class="g" id="pause">Pause</button>
+<button class="g" id="prev">Prev</button><button class="g" id="next">Skip</button>
+<label>Seconds per rep <input type="number" id="tempo" value="4" min="2" max="8"></label>
+<label>Rest seconds <input type="number" id="rest" value="60" min="10" max="180"></label>
+<label>Setup seconds <input type="number" id="setup" value="20" min="5" max="90"></label>
+<ol id="list"></ol>
+<script>
+const DAYS={"Monday - Legs (bike day)": [["Leg extensions", 40, "Arm 9. Leg extension seat."], ["Leg curls", 40, "Arm 9. Lay flat on the bench."], ["Cable kick back", 20, "Arm 9. Bench removed."], ["Standing hip flexion with knee flexion", 20, "Arm 9. Bench removed. Foot harness."], ["Leg press", 80, "Arm 9. Bench removed. Slide the seat and leg press plate."]], "Tuesday - Shoulders and Triceps": [["French press tricep", 40, "Arm 9. Flat bench."], ["Tricep pushdown", 40, "Arm 0 or 1. Hand grips. No bench."], ["Front shoulder raise", 20, "Arm 8 or 9. Flat bench back. Long hand grips."], ["Rear deltoid row", 40, "Arm 8. Flat bench. Long hand grips."], ["Shoulder press", 40, "Arm 7 or 8. Flat bench. Long hand grips."]], "Wednesday - Back and Biceps (bike day)": [["Bicep curls", 40, "Arm 8 or 9. Bench removed. Hand grips."], ["Hammer curls", 40, "Arm 8 or 9. Bench removed. Long hand grips."], ["Seated low back", 80, "Arm 8 or 9. Bench in. Long hand grips."], ["Seated row", 80, "Flat bench back. Hand grips. Arm 8 or 9 for low lat, arm 1 or 2 for high lat."], ["Standing single arm", 30, "Arm 8 or 9. Bench removed. Long hand grips."]], "Friday - Chest and Abs (bike day)": [["Chest fly", 40, "Arm 7 or 8. Bench at 45 degree incline. Long hand grips."], ["Bench press", 50, "Arm 7 or 8. Bench at 45 degree incline. Long hand grips."], ["Cable crossover", 40, "Arm 6 or 7. Flat bench. Long hand grips."], ["Resisted punch", 40, "Arm 8. Flat bench. Long hand grips."], ["Standing trunk rotation", 10, "Arm 4 or 5. Bench removed. Long hand grips."], ["Kneeling wood chop", 25, "Arm 0 or 1. Bench removed. Long hand grips."]]};
+const sel=document.getElementById('day');
+Object.keys(DAYS).forEach(k=>{const o=document.createElement('option');o.textContent=k;sel.appendChild(o)});
+let token=0,paused=false,cur=0,running=false;
+const $=id=>document.getElementById(id);
+function list(){const L=$('list');L.innerHTML='';DAYS[sel.value].forEach((e,i)=>{const li=document.createElement('li');li.textContent=e[0]+' - '+e[1]+' lb';if(i==cur)li.className='cur';li.onclick=()=>{cur=i;if(running)go();else list()};L.appendChild(li)})}
+sel.onchange=()=>{cur=0;token++;running=false;speechSynthesis.cancel();list();$('ex').textContent='Ready';$('big').textContent='--';$('status').textContent='Tap Start'};
+function speak(t){return new Promise(r=>{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='en-US';u.onend=r;u.onerror=r;speechSynthesis.speak(u);setTimeout(r,15000)})}
+async function sleep(ms,my,tick){const end=Date.now()+ms;let last=-1;while(Date.now()<end){if(my!==token)return false;if(paused){const p=Date.now();await new Promise(r=>setTimeout(r,200));continue}
+await new Promise(r=>setTimeout(r,100));if(tick){const s=Math.ceil((end-Date.now())/1000);if(s!==last){last=s;tick(s)}}}return true}
+async function go(){token++;const my=token;running=true;speechSynthesis.cancel();
+const ex=DAYS[sel.value];const tempo=+$('tempo').value*1000,rest=+$('rest').value,setup=+$('setup').value;
+try{await navigator.wakeLock.request('screen')}catch(e){}
+while(cur<ex.length){if(my!==token)return;list();const [n,w,s]=ex[cur];
+$('ex').textContent=n;$('info').textContent=w+' lb. '+s;
+await speak('Next exercise: '+n+'. Set resistance to '+w+' pounds. '+s+' 3 sets of 12 reps.');
+if(my!==token)return;$('status').textContent='Setup';
+if(!await sleep(setup*1000,my,t=>$('big').textContent=t))return;
+for(let set=1;set<=3;set++){
+$('status').textContent='Set '+set+' of 3';await speak('Set '+set+'. Get ready.');if(my!==token)return;
+if(!await sleep(3000,my,t=>$('big').textContent=t))return;await speak('Go');
+for(let rep=1;rep<=12;rep++){if(my!==token)return;const t0=Date.now();$('big').textContent=rep+' / 12';
+let say=String(rep);if(rep==6)say='6, halfway';if(rep==12)say='12, last one';await speak(say);
+const left=tempo-(Date.now()-t0);if(left>0&&!await sleep(left,my))return}
+await speak('Set done.');
+if(set<3||cur<ex.length-1){$('status').textContent='Rest';let said={};
+if(!await sleep(rest*1000,my,t=>{$('big').textContent=t;if(t==30&&!said[30]){said[30]=1;speak('30 seconds')}if(t==10&&!said[10]){said[10]=1;speak('10 seconds')}}))return}}
+cur++}
+if(my===token){running=false;$('ex').textContent='Done';$('big').textContent='Nice work';$('status').textContent='Workout complete';await speak('Workout complete. Nice work.');list()}}
+$('start').onclick=()=>{paused=false;$('pause').textContent='Pause';go()};
+$('pause').onclick=()=>{paused=!paused;$('pause').textContent=paused?'Resume':'Pause';paused?speechSynthesis.pause():speechSynthesis.resume()};
+$('next').onclick=()=>{if(cur<DAYS[sel.value].length-1){cur++;if(running)go();else list()}};
+$('prev').onclick=()=>{if(cur>0){cur--;if(running)go();else list()}};
+list();
+</script></body></html>
